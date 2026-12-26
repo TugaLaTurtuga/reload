@@ -137,8 +137,15 @@ class InputManager {
     gamepadUpdate();
   }
 
+  _normalizeKeyName(key) {
+    const lower = key.toLowerCase();
+    return lower === "space" ? " " : lower;
+  }
+
   removeDefaultEvent(key) {
-    this.nonDefaultKeys.push(key);
+    this.nonDefaultKeys.push(
+      typeof key === "string" ? this._normalizeKeyName(key) : key,
+    );
   }
 
   // Check if any input is currently pressed
@@ -166,16 +173,17 @@ class InputManager {
   Get(input) {
     if (!input) return false;
 
-    input = input.toLowerCase();
-
     // Check keyboard input
     if (input.includes("+")) {
-      const keys = input.split("+").map((key) => key.trim());
+      const keys = input
+        .split("+")
+        .map((key) => this._normalizeKeyName(key.trim()));
       if (this.isUsingInputBox) {
+        const lowerInput = input.toLowerCase();
         if (
-          (input.includes("ctrl") && this.lastPressedKeys.has("ctrl")) ||
-          (input.includes("alt") && this.lastPressedKeys.has("alt")) ||
-          (input.includes("meta") && this.lastPressedKeys.has("meta"))
+          (lowerInput.includes("ctrl") && this.lastPressedKeys.has("ctrl")) ||
+          (lowerInput.includes("alt") && this.lastPressedKeys.has("alt")) ||
+          (lowerInput.includes("meta") && this.lastPressedKeys.has("meta"))
         ) {
           return keys.every((key) => this.lastPressedKeys.has(key));
         } else {
@@ -185,6 +193,8 @@ class InputManager {
         return keys.every((key) => this.lastPressedKeys.has(key));
       }
     }
+
+    input = this._normalizeKeyName(input);
 
     // Check mouse buttons (e.g., "mouse0" for left click)
     if (input.startsWith("m-")) {

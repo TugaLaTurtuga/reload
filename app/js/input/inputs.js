@@ -77,12 +77,46 @@ const DEFAULT_INPUTS = {
   }
 };
 
+function mergeShortcutConfig(fallback, parsed) {
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    return JSON.parse(JSON.stringify(fallback));
+  }
+
+  const mergeSection = (sectionName) => {
+    const srcSection = parsed[sectionName];
+    if (!srcSection || typeof srcSection !== "object") {
+      return JSON.parse(JSON.stringify(fallback[sectionName] || {}));
+    }
+    const outSection = {};
+    for (const mode of MODES) {
+      outSection[mode] =
+        srcSection[mode] && typeof srcSection[mode] === "object"
+          ? { ...srcSection[mode] }
+          : {};
+    }
+    if (typeof srcSection.deadzone === "number") {
+      outSection.deadzone = srcSection.deadzone;
+    }
+    return outSection;
+  };
+
+  return {
+    opts: {
+      ...(fallback.opts || {}),
+      ...(parsed.opts && typeof parsed.opts === "object" ? parsed.opts : {}),
+    },
+    keyboard: mergeSection("keyboard"),
+    gamepad: mergeSection("gamepad"),
+    mouse: mergeSection("mouse"),
+  };
+}
+
 // ---------------- Safe JSON load ----------------
 async function safeReadJSON(filePath, fallback) {
   try {
     const raw = fs.readFileSync(filePath, "utf8");
     const parsed = JSON.parse(raw);
-    return deepMerge(fallback, parsed);
+    return mergeShortcutConfig(fallback, parsed);
   } catch (err) {
     console.warn(
       `safeReadJSON: using defaults (failed to read/parse ${filePath}): ${err.message}`,
@@ -130,10 +164,10 @@ async function loadInputs() {
 
   normalizedInputs = {
     opts: inputs.opts || {},
-    keyboard: preprocessInputType(inputs.keyboard, false),
-    mouse: preprocessInputType(inputs.mouse, false),
+    keyboard: preprocessInputType(inputs.keyboard, "keyboard"),
+    mouse: preprocessInputType(inputs.mouse, "mouse"),
     gamepad: (() => {
-      const p = preprocessInputType(inputs.gamepad, true);
+      const p = preprocessInputType(inputs.gamepad, "gamepad");
       p.deadzone =
         typeof inputs.gamepad?.deadzone === "number"
           ? inputs.gamepad.deadzone
@@ -143,6 +177,21 @@ async function loadInputs() {
   };
 
   return true;
+}
+
+// ---------------- Keyboard key normalizer ----------------
+function normalizeKeyboardKey(rawKey) {
+  if (typeof rawKey !== "string") return rawKey;
+  if (rawKey.includes("+")) {
+    return rawKey
+      .split("+")
+      .map((part) => {
+        const trimmed = part.trim();
+        return trimmed.toLowerCase() === "space" ? " " : trimmed;
+      })
+      .join("+");
+  }
+  return rawKey.toLowerCase() === "space" ? " " : rawKey;
 }
 
 // ---------------- Gamepad key normalizer ----------------
@@ -297,13 +346,19 @@ const MODES = [
   "whenUp",
 ];
 
-function preprocessInputType(section = {}, isGamepad = false) {
+function preprocessInputType(section = {}, sectionType = "keyboard") {
+  const isGamepad = sectionType === true || sectionType === "gamepad";
+  const isKeyboard = sectionType === false || sectionType === "keyboard";
   const out = { modes: {}, allKeys: new Set(), rawToNorm: {} };
   for (const mode of MODES) {
     out.modes[mode] = {};
     const bucket = section[mode] || {};
     for (const rawKey of Object.keys(bucket)) {
-      const key = isGamepad ? normalizeGamepadKey(rawKey) : rawKey;
+      const key = isGamepad
+        ? normalizeGamepadKey(rawKey)
+        : isKeyboard
+          ? normalizeKeyboardKey(rawKey)
+          : rawKey;
       out.modes[mode][key] = parseCallString(bucket[rawKey]);
       out.allKeys.add(key);
       out.rawToNorm[rawKey] = key;
@@ -365,7 +420,8 @@ function processType(typeName, typeDesc) {
       : [];
   const deadzone = typeDesc.deadzone || 0.1;
   for (const key of typeDesc.allKeys) {
-    let input = key === "Space" ? " " : key;
+    let input =
+      typeof key === "string" && key.toLowerCase() === "space" ? " " : key;
     const prev = Boolean(keyState.get(`${typeName}:${key}`));
     const { active, value } = getActiveForKey(typeName, input, axes, deadzone);
     if (inp.logKeyPress && active) console.log(input, active, value);
