@@ -322,7 +322,7 @@ function _createAlbumCard(album, finderMatch) {
   const albumCard = document.createElement("div");
   albumCard.className = "album-card";
   albumCard.innerHTML = `
-      <div class="album-cover" style="background-image: url('${album.info.description.cover}')"></div>
+      <div class="album-cover"></div>
       <div class="album-info">
         <div class="album-title">
           ${_highlightMatch(albumName)}
@@ -332,6 +332,10 @@ function _createAlbumCard(album, finderMatch) {
         </div>
       </div>
     `;
+  applyCoverBackground(
+    albumCard.querySelector(".album-cover"),
+    album.info.description.cover,
+  );
 
   if (finderMatch.containsFinder[2]) {
     albumCard.classList.add("highlight");
@@ -455,16 +459,7 @@ async function openAlbum(album) {
   settings.currentAlbum = album;
 
   // Set album details
-  if (album.info.description.cover) {
-    albumArt.style.backgroundImage = `url('${settings.currentAlbum.info.description.cover}')`;
-    if (
-      albumArt.style.backgroundImage !==
-      `url("${settings.currentAlbum.info.description.cover}")`
-    )
-      albumArt.style.backgroundImage = "none";
-  } else {
-    albumArt.style.backgroundImage = "none";
-  }
+  applyCoverBackground(albumArt, settings.currentAlbum.info.description.cover);
 
   if (
     settings.currentAlbum.info.description.cover &&

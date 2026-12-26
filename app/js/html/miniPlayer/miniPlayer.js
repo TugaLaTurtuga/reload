@@ -119,8 +119,9 @@ async function init() {
   ];
 
   // Set album art cover image if available
-  if (album.info.description.cover) {
-    albumArt.src = album.info.description.cover;
+  const coverUrl = toCoverFileUrl(album.info.description.cover);
+  if (coverUrl) {
+    albumArt.src = coverUrl;
 
     // If the image fails to load
     albumArt.onerror = () => {

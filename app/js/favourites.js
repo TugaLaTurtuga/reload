@@ -118,22 +118,8 @@ async function loadFavouritesToSidebar() {
     favouriteItem.dataset.path = song.path; // unique identifier
     favouriteItem.draggable = false; // enabled only while Meta is pressed (see below)
 
-    // Set album details (same logic you had)
-    if (song.info.description.cover) {
-      favouriteItem.style.backgroundImage = `url('${song.info.description.cover}')`;
-      // fix single/double quote inconsistencies like your check
-      if (
-        favouriteItem.style.backgroundImage !==
-          `url("${song.info.description.cover}")` &&
-        favouriteItem.style.backgroundImage !==
-          `url('${song.info.description.cover}')`
-      ) {
-        // If the browser rejected it for some reason, clear it
-        // (kept same style as your original check)
-      }
-    } else {
-      favouriteItem.style.backgroundImage = "none";
-    }
+    // Set album details
+    applyCoverBackground(favouriteItem, song.info.description.cover);
 
     favouriteItem.addEventListener("click", () => {
       if (settings.favourites.openAlbum) {

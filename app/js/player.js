@@ -345,16 +345,10 @@ function loadTrack(currTrack, startTrackFromBeginningOnStartUp, firstLoad) {
 
   updateOverflowsOnNowPlaying();
 
-  if (settings.currentPlayingAlbum.info.description.cover) {
-    nowPlayingArtSmall.style.backgroundImage = `url('${settings.currentPlayingAlbum.info.description.cover}')`;
-    if (
-      nowPlayingArtSmall.style.backgroundImage !==
-      `url("${settings.currentPlayingAlbum.info.description.cover}")`
-    )
-      nowPlayingArtSmall.style.backgroundImage = "none";
-  } else {
-    nowPlayingArtSmall.style.backgroundImage = "none";
-  }
+  applyCoverBackground(
+    nowPlayingArtSmall,
+    settings.currentPlayingAlbum.info.description.cover,
+  );
 
   updateTotalTimeFromTrack(currTrack);
   initAudioGraph();
