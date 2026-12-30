@@ -203,4 +203,55 @@ describe("Main Process - Library & Music Scanner", () => {
     const nonExistentResult = await scanMusicFolder(path.join(tmpDir, "does-not-exist"));
     assert.strictEqual(nonExistentResult, true);
   });
+
+  test("processMusicFolder inserts newly added track at correct disc/track position in reload.json", async () => {
+    const albumDir = path.join(tmpDir, "Undecillion", "January 16th");
+    fs.mkdirSync(albumDir, { recursive: true });
+
+    const p27_12 = path.join(albumDir, "27-12 Checkmate.mp3");
+    const p27_13 = path.join(albumDir, "27-13 Seven seas.mp3");
+    const p27_14 = path.join(albumDir, "27-14 Failure.mp3");
+    const p27_8 = path.join(albumDir, "27-8 I don't understand (bonus).mp3");
+    const p26_15 = path.join(albumDir, "26-15 Dreaming.mp3");
+
+    for (const p of [p26_15, p27_8, p27_12, p27_13, p27_14]) {
+      createDummyAudioFile(p);
+    }
+
+    // Existing reload.json without 27-13 and with 27-8 out of order (matching old bug)
+    const reloadJsonPath = path.join(albumDir, "reload.json");
+    writeJson(reloadJsonPath, {
+      trackList: [
+        { path: p26_15, title: "Dreaming", rating: 5, disc: null, index: null },
+        { path: p27_12, title: "Checkmate", rating: 5, disc: null, index: null },
+        { path: p27_14, title: "Failure", rating: 5, disc: null, index: null },
+        { path: p27_8, title: "I don't understand (bonus)", rating: 5, disc: null, index: null },
+      ],
+      description: {
+        name: "January 16th",
+        author: "Undecillion",
+        isAlbum: true,
+      },
+    });
+
+    // Clear scanner state so processMusicFolder scans the folder fresh
+    _state.setAlbums([]);
+    _state.setAlbumsPath(new Map());
+
+    await processMusicFolder(albumDir);
+
+    const updated = readJson(reloadJsonPath);
+    assert.deepStrictEqual(
+      updated.trackList.map((t) => path.basename(t.path)),
+      [
+        "26-15 Dreaming.mp3",
+        "27-8 I don't understand (bonus).mp3",
+        "27-12 Checkmate.mp3",
+        "27-13 Seven seas.mp3",
+        "27-14 Failure.mp3",
+      ],
+    );
+    assert.strictEqual(updated.trackList[3].disc, 27);
+    assert.strictEqual(updated.trackList[3].index, 13);
+  });
 });

@@ -915,6 +915,63 @@ function getPlacementInfo(title) {
   };
 }
 
+function getTrackPlacement(track) {
+  const fileBaseName = track?.path
+    ? path.basename(track.path, path.extname(track.path)).trim()
+    : "";
+  if (fileBaseName) {
+    const fromPath = getPlacementInfo(fileBaseName);
+    if (fromPath.idx !== null) {
+      return fromPath;
+    }
+  }
+
+  if (track?.title) {
+    const fromTitle = getPlacementInfo(track.title);
+    if (fromTitle.idx !== null) {
+      return fromTitle;
+    }
+  }
+
+  const disc =
+    track?.disc != null && Number.isFinite(Number(track.disc))
+      ? Number(track.disc)
+      : null;
+  const idx =
+    track?.index != null && Number.isFinite(Number(track.index))
+      ? Number(track.index)
+      : null;
+  return {
+    disc,
+    idx,
+    name: (track?.title || fileBaseName || "").toString().trim(),
+  };
+}
+
+function sortByTrackNumber(a, b) {
+  const placementA = getTrackPlacement(a);
+  const placementB = getTrackPlacement(b);
+
+  const hasIdxA = placementA.idx !== null;
+  const hasIdxB = placementB.idx !== null;
+
+  if (!hasIdxA && !hasIdxB) {
+    return 0;
+  }
+  if (!hasIdxA) return 1;
+  if (!hasIdxB) return -1;
+
+  const discA = placementA.disc;
+  const discB = placementB.disc;
+  if (discA !== null && discB !== null && discA !== discB) {
+    return discA - discB;
+  }
+  if (discA !== null && discB === null) return -1;
+  if (discA === null && discB !== null) return 1;
+
+  return placementA.idx - placementB.idx;
+}
+
 function changePlacementInfo(path, disc, idx, title) {
   const { disc: old_disc, idx: old_idx, name } = getPlacementInfo(title);
   let new_title = name;
@@ -1093,12 +1150,6 @@ async function processMusicFolder(folderPath, directoryEntries = null) {
     }
   }
  
-  const sortByTrackNumber = (a, b) => {
-    const numA = parseInt(a.title.match(/^\d+/)?.[0] || Infinity, 10);
-    const numB = parseInt(b.title.match(/^\d+/)?.[0] || Infinity, 10);
-    return numA - numB;
-  };
-
   // Process audio files
   const ungarnizedTracks = await Promise.all(
     audioFiles.map(async (audioFile) => {
@@ -1162,11 +1213,24 @@ async function processMusicFolder(folderPath, directoryEntries = null) {
           if (descText) album.info.description.description = descText.trim();
         }
 
+        const metaDisc =
+          metadata.common?.disk?.no != null &&
+          Number.isFinite(Number(metadata.common.disk.no))
+            ? Number(metadata.common.disk.no)
+            : null;
+        const metaIdx =
+          metadata.common?.track?.no != null &&
+          Number.isFinite(Number(metadata.common.track.no))
+            ? Number(metadata.common.track.no)
+            : null;
+
         return {
           title,
           path: trackPath,
           duration: metadata.format.duration || 0,
           lastModified: fs.statSync(trackPath).mtimeMs,
+          disc: metaDisc,
+          index: metaIdx,
         };
       } catch (err) {
         console.error(`Error parsing metadata for ${title}:`, err);
@@ -1216,25 +1280,27 @@ async function processMusicFolder(folderPath, directoryEntries = null) {
         } else {
           gitMusic(album.path, otherTrack, track);
         }
+        const matchedPlacement = getTrackPlacement(matchedTrack);
         track = {
           ...track,
           path: matchedTrack.path,
           duration: matchedTrack.duration,
-          disc: disc,
-          index: idx,
+          disc: matchedPlacement.disc ?? disc,
+          index: matchedPlacement.idx ?? idx,
           rating: track.rating ?? 5,
           lastModified: matchedTrack.lastModified,
         };
         alreadyMatchedTracks.set(key, track)
         return track
       } else if (matchedTrack) {
+        const matchedPlacement = getTrackPlacement(matchedTrack);
         track = {
           ...track,
 
           path: matchedTrack.path,
           duration: matchedTrack.duration,
-          disc: disc,
-          index: idx,
+          disc: matchedPlacement.disc ?? disc,
+          index: matchedPlacement.idx ?? idx,
           rating: track.rating ?? 5,
           lastModified: matchedTrack.lastModified,
         };
@@ -1265,12 +1331,15 @@ async function processMusicFolder(folderPath, directoryEntries = null) {
   for (const [key, track] of trackMap.entries()) {
     const exists = savedTrackPaths.has(track.path) || savedTrackNames.has(key);
     if (!exists) {
+      const { disc, idx } = getTrackPlacement(track);
       missingTrackList.push({
         title: track.title,
         path: track.path,
         duration: track.duration,
         rating: 5,
         lastModified: track.lastModified,
+        disc,
+        index: idx,
       });
     }
   }
@@ -2332,6 +2401,8 @@ module.exports = {
   getJsonToLoad,
   setJsonToLoad,
   getPlacementInfo,
+  getTrackPlacement,
+  sortByTrackNumber,
   changePlacementInfo,
   gitMusic,
   _state: {

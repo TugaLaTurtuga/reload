@@ -8,6 +8,8 @@ const {
   getOpenedWindowPath,
   extractVarFromBlock,
   getPlacementInfo,
+  getTrackPlacement,
+  sortByTrackNumber,
   changePlacementInfo,
   toggleHidden,
   _state,
@@ -149,6 +151,59 @@ describe("Main Process - Utils & Geometry", () => {
         idx: null,
         name: "Comfortably Numb",
       });
+    });
+  });
+
+  describe("getTrackPlacement & sortByTrackNumber", () => {
+    test("extracts disc and index from track path even when title has no number", () => {
+      const placement = getTrackPlacement({
+        path: "/music/Artist/Album/27-13 Seven seas.m4a",
+        title: "Seven seas",
+        disc: null,
+        index: null,
+      });
+      assert.deepStrictEqual(placement, {
+        disc: 27,
+        idx: 13,
+        name: "Seven seas",
+      });
+    });
+
+    test("sorts multi-disc tracks numerically by disc then track index", () => {
+      const tracks = [
+        { path: "/a/27-14 Failure.m4a", title: "Failure" },
+        { path: "/a/27-8 I don't understand (bonus).m4a", title: "I don't understand (bonus)" },
+        { path: "/a/26-15 Dreaming.m4a", title: "Dreaming" },
+        { path: "/a/27-13 Seven seas.m4a", title: "Seven seas" },
+        { path: "/a/27-12 Checkmate.m4a", title: "Checkmate" },
+        { path: "/a/27-09 Eternal happiness.m4a", title: "Eternal happiness" },
+      ];
+      tracks.sort(sortByTrackNumber);
+      assert.deepStrictEqual(
+        tracks.map((t) => t.title),
+        [
+          "Dreaming",
+          "I don't understand (bonus)",
+          "Eternal happiness",
+          "Checkmate",
+          "Seven seas",
+          "Failure",
+        ],
+      );
+    });
+
+    test("places numbered tracks before unnumbered tracks and preserves unnumbered order", () => {
+      const tracks = [
+        { path: "/a/Outro.mp3", title: "Outro" },
+        { path: "/a/02 Second.mp3", title: "Second" },
+        { path: "/a/Intro.mp3", title: "Intro" },
+        { path: "/a/01 First.mp3", title: "First" },
+      ];
+      tracks.sort(sortByTrackNumber);
+      assert.deepStrictEqual(
+        tracks.map((t) => t.title),
+        ["First", "Second", "Outro", "Intro"],
+      );
     });
   });
 
