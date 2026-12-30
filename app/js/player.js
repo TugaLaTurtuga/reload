@@ -333,6 +333,9 @@ function loadTrack(currTrack, startTrackFromBeginningOnStartUp, firstLoad) {
     audioPlayer.pause();
     setPlaybackState(false, false);
   } else {
+    if (audioCtx && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
     audioPlayer.play().catch((err) => {
       console.error("Playback error:", err, "\nFOR:", currTrack.path);
     });
@@ -439,6 +442,9 @@ function initAudioGraph() {
     // Connect: source -> filter -> destination
     sourceNode.connect(filterNode);
     filterNode.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === "suspended") {
+    audioCtx.resume().catch(() => {});
   }
 }
 
@@ -617,6 +623,9 @@ async function togglePlayPause() {
   }
 
   try {
+    if (audioCtx && audioCtx.state === "suspended") {
+      await audioCtx.resume();
+    }
     await audioPlayer.play();
   } catch (error) {
     console.error("Playback error:", error);
@@ -710,10 +719,22 @@ function toggleMute() {
   updateVolumeIcon();
 }
 
+function getAudioVolumeFromLinear(linearVolume, minDb = -60) {
+  const clamped = Math.max(0, Math.min(1, Number(linearVolume) || 0));
+  if (clamped <= 0) return 0;
+
+  const db = (clamped - 1) * Math.abs(minDb);
+  return Math.max(0, Math.min(1, dbToLinear(db)));
+}
+
 // Set volume
 function setVolume() {
-  audioPlayer.volume = easeIn(volumeSlider.value);
-  settings.volume = volumeSlider.value;
+  const linearVolume = Math.max(
+    0,
+    Math.min(1, parseFloat(volumeSlider.value) || 0),
+  );
+  audioPlayer.volume = getAudioVolumeFromLinear(linearVolume);
+  settings.volume = linearVolume;
   updateVolumeIcon();
 }
 
